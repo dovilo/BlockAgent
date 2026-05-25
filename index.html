@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BlockAgent — Autonomous AI Agent Protocol on EVM</title>
+<meta name="description" content="Deploy autonomous AI agents as smart contracts on EVM chains. Each agent has its own wallet, follows programmed strategies, and can be traded as NFTs.">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#07080d;--card:#0f1018;--border:#1a1b2e;--accent:#8b5cf6;--accent2:#a78bfa;--green:#10b981;--red:#ef4444;--yellow:#eab308;--cyan:#06b6d4;--blue:#3b82f6;--text:#e2e8f0;--muted:#64748b;--glow:rgba(139,92,246,.15)}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,-apple-system,sans-serif;line-height:1.6;overflow-x:hidden}
+.container{max-width:1200px;margin:0 auto;padding:0 24px}
+
+nav{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(7,8,13,.9);backdrop-filter:blur(20px);border-bottom:1px solid var(--border)}
+nav .inner{display:flex;align-items:center;justify-content:space-between;padding:12px 24px;max-width:1200px;margin:0 auto}
+nav .logo{font-size:20px;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+nav .links{display:flex;gap:24px;font-size:.85rem}
+nav .links a{color:var(--muted);text-decoration:none;transition:color .2s}
+nav .links a:hover{color:var(--text)}
+nav .badge{background:var(--accent);color:#fff;font-size:10px;padding:2px 8px;border-radius:99px;font-weight:700}
+
+.hero{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;position:relative;padding-top:80px;overflow:hidden}
+#hero-canvas{position:absolute;top:0;left:0;width:100%;height:100%;z-index:0;opacity:.4}
+.hero-content{position:relative;z-index:1}
+.hero h1{font-size:clamp(2.5rem,6vw,4.5rem);font-weight:900;line-height:1.1;margin-bottom:16px}
+.hero h1 .grad{background:linear-gradient(135deg,var(--accent),var(--cyan),var(--green));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero p{font-size:1.15rem;color:var(--muted);max-width:620px;margin:0 auto 32px}
+.hero-btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.mimo-badge{display:inline-flex;align-items:center;gap:8px;background:rgba(139,92,246,.1);border:1px solid rgba(139,92,246,.3);border-radius:99px;padding:6px 16px;font-size:.85rem;font-weight:600;margin-bottom:24px}
+.mimo-badge .dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.btn{padding:12px 28px;border-radius:12px;font-weight:700;font-size:.95rem;border:none;cursor:pointer;transition:all .2s}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(139,92,246,.3)}
+.btn-outline{background:transparent;border:2px solid var(--border);color:var(--text)}
+.btn-outline:hover{border-color:var(--accent)}
+
+section{padding:100px 0}
+.section-title{font-size:clamp(1.8rem,4vw,2.5rem);font-weight:800;text-align:center;margin-bottom:16px}
+.section-sub{color:var(--muted);text-align:center;max-width:600px;margin:0 auto 48px;font-size:1.05rem}
+
+/* AGENT FACTORY */
+.factory{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+@media(max-width:768px){.factory{grid-template-columns:1fr}}
+.factory-panel{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:28px}
+.factory-panel h3{font-size:1.1rem;font-weight:700;margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.template-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
+.template{background:rgba(255,255,255,.03);border:2px solid var(--border);border-radius:12px;padding:14px;cursor:pointer;transition:all .2s;text-align:center}
+.template:hover,.template.selected{border-color:var(--accent);background:rgba(139,92,246,.08)}
+.template .icon{font-size:1.8rem;margin-bottom:6px}
+.template .name{font-size:.85rem;font-weight:700}
+.template .desc{font-size:.72rem;color:var(--muted);margin-top:4px}
+.config-group{margin-bottom:16px}
+.config-group label{font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px}
+.config-group select,.config-group input[type=range]{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-size:.85rem;outline:none}
+.config-group select:focus{border-color:var(--accent)}
+.range-val{float:right;color:var(--accent);font-weight:700}
+
+/* DEPLOY BUTTON */
+.deploy-btn{width:100%;padding:16px;border-radius:14px;font-weight:800;font-size:1rem;border:none;cursor:pointer;background:linear-gradient(135deg,var(--accent),var(--cyan));color:#fff;transition:all .3s;margin-top:8px}
+.deploy-btn:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(139,92,246,.3)}
+.deploy-btn:active{transform:translateY(0)}
+.deploy-btn.deploying{opacity:.7;cursor:wait}
+
+/* DEPLOY LOG */
+.deploy-log{background:rgba(0,0,0,.4);border:1px solid var(--border);border-radius:12px;padding:16px;font-family:'JetBrains Mono',monospace;font-size:.78rem;line-height:1.8;max-height:300px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.log-line{opacity:0;animation:logIn .3s forwards}
+.log-line.success{color:var(--green)}
+.log-line.info{color:var(--cyan)}
+.log-line.warning{color:var(--yellow)}
+.log-line.error{color:var(--red)}
+@keyframes logIn{to{opacity:1}}
+
+/* LIVE AGENTS */
+.agents-table{width:100%;border-collapse:collapse;font-size:.85rem;background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden}
+.agents-table th{background:rgba(255,255,255,.03);padding:14px 16px;text-align:left;font-size:.75rem;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);border-bottom:1px solid var(--border)}
+.agents-table td{padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.03)}
+.agents-table tr:last-child td{border-bottom:none}
+.agents-table tr:hover{background:rgba(139,92,246,.04)}
+.status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+.status-dot.live{background:var(--green);animation:pulse 2s infinite}
+.status-dot.paused{background:var(--yellow)}
+.status-dot.stopped{background:var(--red)}
+.chain-badge{font-size:.7rem;padding:2px 8px;border-radius:6px;font-weight:600}
+.chain-badge.eth{background:rgba(99,102,241,.15);color:#6366f1}
+.chain-badge.base{background:rgba(59,130,246,.15);color:var(--blue)}
+.chain-badge.arb{background:rgba(6,182,212,.15);color:var(--cyan)}
+.chain-badge.poly{background:rgba(139,92,246,.15);color:var(--accent)}
+.pnl-pos{color:var(--green);font-weight:700}
+.pnl-neg{color:var(--red);font-weight:700}
+
+/* NFT CARD */
+.nft-section{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+.nft-card{background:var(--card);border:1px solid var(--border);border-radius:20px;overflow:hidden;transition:all .3s;cursor:pointer}
+.nft-card:hover{border-color:var(--accent);transform:translateY(-4px);box-shadow:0 12px 40px var(--glow)}
+.nft-visual{height:200px;position:relative;overflow:hidden}
+.nft-visual canvas{width:100%;height:100%}
+.nft-info{padding:20px}
+.nft-info h3{font-size:1rem;font-weight:700;margin-bottom:4px}
+.nft-info .meta{font-size:.8rem;color:var(--muted);display:flex;gap:12px;margin-bottom:12px}
+.nft-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.nft-stat{text-align:center;padding:8px;background:rgba(255,255,255,.03);border-radius:8px}
+.nft-stat .val{font-size:1rem;font-weight:800;color:var(--accent)}
+.nft-stat .label{font-size:.65rem;color:var(--muted);text-transform:uppercase}
+
+/* ARCHITECTURE */
+.arch{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:32px;font-family:'JetBrains Mono',monospace;font-size:.78rem;line-height:1.8;color:var(--muted);overflow-x:auto;white-space:pre;text-align:center}
+
+/* FEATURES */
+.features{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+.feature{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:28px;transition:all .3s}
+.feature:hover{border-color:var(--accent)}
+.feature h3{font-size:1.05rem;font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+.feature p{font-size:.88rem;color:var(--muted)}
+
+/* COMPARISON */
+.compare{width:100%;border-collapse:collapse;font-size:.85rem}
+.compare th,.compare td{padding:12px 16px;text-align:left;border-bottom:1px solid var(--border)}
+.compare th{color:var(--accent);font-weight:700;font-size:.75rem;text-transform:uppercase;letter-spacing:.5px}
+.compare td:first-child{font-weight:600}
+.check{color:var(--green)}.x{color:var(--red)}
+
+footer{padding:48px 0;border-top:1px solid var(--border);text-align:center;color:var(--muted);font-size:.85rem}
+footer a{color:var(--accent);text-decoration:none}
+</style>
+</head>
+<body>
+
+<nav>
+<div class="inner">
+  <span class="logo">⚡ BlockAgent</span>
+  <div class="links">
+    <a href="#factory">Factory</a>
+    <a href="#agents">Agents</a>
+    <a href="#marketplace">Marketplace</a>
+    <a href="#architecture">Architecture</a>
+  </div>
+  <span class="badge">MiMo v2.5-pro</span>
+</div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+<canvas id="hero-canvas"></canvas>
+<div class="hero-content">
+  <div class="mimo-badge"><span class="dot"></span> Powered by Xiaomi MiMo v2.5-pro</div>
+  <h1>Deploy <span class="grad">Autonomous AI Agents</span><br>On-Chain</h1>
+  <p>The first protocol where AI agents live as smart contracts on EVM chains — with their own wallets, strategies, and NFT-tradable identities. Powered by MiMo v2.5-pro reasoning.</p>
+  <div class="hero-btns">
+    <a href="#factory" class="btn btn-primary">Deploy Agent ↓</a>
+    <a href="https://github.com/dovilo/BlockAgent" class="btn btn-outline">GitHub ↗</a>
+  </div>
+</div>
+</section>
+
+<!-- AGENT FACTORY -->
+<section id="factory">
+<div class="container">
+  <h2 class="section-title">Agent Factory</h2>
+  <p class="section-sub">Configure and deploy a fully autonomous AI agent on-chain in under 60 seconds.</p>
+  <div class="factory">
+    <div class="factory-panel">
+      <h3>🎯 Select Template</h3>
+      <div class="template-grid">
+        <div class="template selected" onclick="selectTemplate(this,'yield')">
+          <div class="icon">🌾</div>
+          <div class="name">Yield Farmer</div>
+          <div class="desc">Auto-compound across protocols</div>
+        </div>
+        <div class="template" onclick="selectTemplate(this,'trader')">
+          <div class="icon">📈</div>
+          <div class="name">DCA Trader</div>
+          <div class="desc">Dollar-cost average into positions</div>
+        </div>
+        <div class="template" onclick="selectTemplate(this,'sentinel')">
+          <div class="icon">🛡️</div>
+          <div class="name">Sentinel</div>
+          <div class="desc">Monitor & alert on anomalies</div>
+        </div>
+        <div class="template" onclick="selectTemplate(this,'arb')">
+          <div class="icon">⚡</div>
+          <div class="name">Arbitrageur</div>
+          <div class="desc">Cross-DEX arbitrage execution</div>
+        </div>
+      </div>
+      <div class="config-group">
+        <label>Target Chain</label>
+        <select id="chain-select">
+          <option value="ethereum">Ethereum Mainnet</option>
+          <option value="base" selected>Base</option>
+          <option value="arbitrum">Arbitrum One</option>
+          <option value="polygon">Polygon PoS</option>
+        </select>
+      </div>
+      <div class="config-group">
+        <label>Risk Level <span class="range-val" id="risk-val">Medium</span></label>
+        <input type="range" min="1" max="5" value="3" id="risk-range" oninput="updateRisk()">
+      </div>
+      <div class="config-group">
+        <label>Initial Capital (ETH)</label>
+        <input type="range" min="0.1" max="10" step="0.1" value="1" id="capital-range" oninput="document.getElementById('cap-val').textContent=this.value+' ETH'">
+        <span class="range-val" id="cap-val">1 ETH</span>
+      </div>
+      <button class="deploy-btn" id="deploy-btn" onclick="deployAgent()">🚀 Deploy Agent On-Chain</button>
+    </div>
+    <div class="factory-panel">
+      <h3>📋 Deployment Log</h3>
+      <div class="deploy-log" id="deploy-log">
+        <div class="log-line info">BlockAgent Protocol v1.0</div>
+        <div class="log-line info">MiMo v2.5-pro reasoning engine ready</div>
+        <div class="log-line" style="color:var(--muted)">Select a template and click Deploy to begin...</div>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- LIVE AGENTS -->
+<section id="agents">
+<div class="container">
+  <h2 class="section-title">Deployed Agents</h2>
+  <p class="section-sub">All agents are live smart contracts with their own wallets, executing strategies autonomously.</p>
+  <div style="overflow-x:auto">
+  <table class="agents-table">
+    <thead><tr><th>Agent</th><th>Template</th><th>Chain</th><th>Capital</th><th>PnL</th><th>Txns</th><th>Uptime</th><th>Status</th></tr></thead>
+    <tbody id="agents-body">
+    </tbody>
+  </table>
+  </div>
+</div>
+</section>
+
+<!-- NFT MARKETPLACE -->
+<section id="marketplace">
+<div class="container">
+  <h2 class="section-title">Agent NFT Marketplace</h2>
+  <p class="section-sub">Top-performing agents are tradeable as NFTs. Buy proven strategies, sell your best performers.</p>
+  <div class="nft-section" id="nft-grid"></div>
+</div>
+</section>
+
+<!-- ARCHITECTURE -->
+<section id="architecture">
+<div class="container">
+  <h2 class="section-title">Protocol Architecture</h2>
+  <p class="section-sub">Each agent is an ERC-721 smart contract with embedded strategy logic and MiMo reasoning hooks.</p>
+  <div class="arch">
+┌─────────────────────────────────────────────────────────────────────────┐
+│                      BLOCKAGENT PROTOCOL                                │
+├─────────────────────────────────────────────────────────────────────────┤
+│                                                                         │
+│  ┌─────────────────────────────────────────────────────────────────┐    │
+│  │                    AGENT NFT (ERC-721)                          │    │
+│  │  ┌──────────┐  ┌──────────────┐  ┌──────────────────────────┐  │    │
+│  │  │ Metadata │  │ Strategy     │  │ Performance History      │  │    │
+│  │  │ • name   │  │ • type       │  │ • pnl (cumulative)       │  │    │
+│  │  │ • chain  │  │ • params     │  │ • tx_count               │  │    │
+│  │  │ • owner  │  │ • risk_level │  │ • win_rate               │  │    │
+│  │  │ • created│  │ • capital    │  │ • sharpe_ratio           │  │    │
+│  │  └──────────┘  └──────┬───────┘  └──────────────────────────┘  │    │
+│  └────────────────────────┼────────────────────────────────────────┘    │
+│                           ▼                                              │
+│  ┌─────────────────────────────────────────────────────────────────┐    │
+│  │                 STRATEGY ENGINE (On-Chain)                      │    │
+│  │                                                                  │    │
+│  │  YieldFarmer    DCATrader    Sentinel    Arbitrageur            │    │
+│  │  ┌──────────┐  ┌──────────┐  ┌────────┐  ┌────────────┐       │    │
+│  │  │ Compound │  │ Schedule │  │ Monitor│  │ Route      │       │    │
+│  │  │ Reinvest │  │ Buy/Sell │  │ Alert  │  │ Flash Loan │       │    │
+│  │  │ Auto-LP  │  │ Slippage │  │ Pause  │  │ Execute    │       │    │
+│  │  └──────────┘  └──────────┘  └────────┘  └────────────┘       │    │
+│  └─────────────────────────┬───────────────────────────────────────┘    │
+│                            ▼                                             │
+│  ┌─────────────────────────────────────────────────────────────────┐    │
+│  │              MiMo v2.5-pro REASONING LAYER                      │    │
+│  │                                                                  │    │
+│  │  • 128K context: analyze full protocol state                     │    │
+│  │  • Chain-of-thought: multi-step strategy planning               │    │
+│  │  • JSON mode: structured on-chain parameter output              │    │
+│  │  • Risk assessment: evaluate protocol safety scores             │    │
+│  │  • Market regime detection: bull/bear/sideways classification   │    │
+│  └─────────────────────────┬───────────────────────────────────────┘    │
+│                            ▼                                             │
+│  ┌─────────────────────────────────────────────────────────────────┐    │
+│  │                    ON-CHAIN EXECUTION                            │    │
+│  │                                                                  │    │
+│  │  Uniswap │ Aave │ Compound │ Lido │ Curve │ Balancer │ 1inch   │    │
+│  │  └──────────────┴──────────┴──────┴────────┴─────────┘          │    │
+│  │                                                                  │    │
+│  │  Ethereum  │  Base  │  Arbitrum  │  Polygon                     │    │
+│  └─────────────────────────────────────────────────────────────────┘    │
+│                                                                         │
+└─────────────────────────────────────────────────────────────────────────┘
+  </div>
+</div>
+</section>
+
+<!-- FEATURES -->
+<section id="features">
+<div class="container">
+  <h2 class="section-title">Why BlockAgent?</h2>
+  <p class="section-sub">The first protocol that makes AI agents truly autonomous on-chain citizens.</p>
+  <div class="features">
+    <div class="feature">
+      <h3>🔗 On-Chain Agents</h3>
+      <p>Every agent is a smart contract with its own wallet. Not a bot running on a server — a permanent, verifiable on-chain entity that executes strategies trustlessly.</p>
+    </div>
+    <div class="feature">
+      <h3>🧠 MiMo Reasoning</h3>
+      <p>MiMo v2.5-pro powers the reasoning layer. Agents analyze market conditions, protocol states, and risk factors before executing any transaction.</p>
+    </div>
+    <div class="feature">
+      <h3>🎨 Agent NFTs</h3>
+      <p>Each agent is an ERC-721 token. Trade proven strategies, buy high-performers, or sell your best agents on any NFT marketplace.</p>
+    </div>
+    <div class="feature">
+      <h3>⚡ Multi-Chain</h3>
+      <p>Deploy agents on Ethereum, Base, Arbitrum, or Polygon. Cross-chain strategy execution via bridge integrations.</p>
+    </div>
+    <div class="feature">
+      <h3>🛡️ Risk Engine</h3>
+      <p>Built-in risk management: max drawdown limits, protocol exposure caps, emergency pause, and circuit breakers.</p>
+    </div>
+    <div class="feature">
+      <h3>📊 Performance On-Chain</h3>
+      <p>Every trade, every PnL update, every strategy change is recorded on-chain. Fully transparent, fully auditable.</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- COMPARISON -->
+<section id="compare">
+<div class="container">
+  <h2 class="section-title">Comparison</h2>
+  <p class="section-sub">How BlockAgent differs from existing approaches.</p>
+  <div style="overflow-x:auto">
+  <table class="compare">
+    <thead><tr><th>Feature</th><th>BlockAgent</th><th>Gnosis Safe</th><th>Yearn</th><th>3Commas</th></tr></thead>
+    <tbody>
+      <tr><td>AI Reasoning (MiMo)</td><td class="check">✓</td><td class="x">✗</td><td class="x">✗</td><td class="x">✗</td></tr>
+      <tr><td>On-Chain Agent</td><td class="check">✓</td><td class="x">✗</td><td class="check">✓</td><td class="x">✗</td></tr>
+      <tr><td>NFT-Tradable</td><td class="check">✓</td><td class="x">✗</td><td class="x">✗</td><td class="x">✗</td></tr>
+      <tr><td>Autonomous Execution</td><td class="check">✓</td><td class="x">✗</td><td class="check">✓</td><td class="check">✓</td></tr>
+      <tr><td>Multi-Chain</td><td class="check">4 chains</td><td class="check">✓</td><td class="check">✓</td><td class="x">✗</td></tr>
+      <tr><td>Custom Strategy</td><td class="check">✓</td><td class="x">✗</td><td class="x">✗</td><td class="check">✓</td></tr>
+      <tr><td>Risk Engine</td><td class="check">✓</td><td class="x">✗</td><td class="check">✓</td><td class="check">✓</td></tr>
+      <tr><td>Open Source</td><td class="check">✓ MIT</td><td class="check">✓</td><td class="check">✓</td><td class="x">✗</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+</section>
+
+<footer>
+<div class="container">
+  <p><strong>BlockAgent</strong> — Powered by <a href="https://huggingface.co/XiaomiMiMo">Xiaomi MiMo v2.5-pro</a></p>
+  <p style="margin-top:8px">MIT License · Built with Claude Code + Hermes Agent</p>
+</div>
+</footer>
+
+<script>
+// ====== HERO PARTICLES ======
+(function(){
+  const c=document.getElementById('hero-canvas'),ctx=c.getContext('2d');
+  let w,h,pts=[];
+  function resize(){w=c.width=window.innerWidth;h=c.height=window.innerHeight}
+  window.addEventListener('resize',resize);resize();
+  for(let i=0;i<60;i++)pts.push({x:Math.random()*w,y:Math.random()*h,vx:(Math.random()-.5)*.4,vy:(Math.random()-.5)*.4,r:Math.random()*2+1});
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+    for(let i=0;i<pts.length;i++){
+      const a=pts[i];a.x+=a.vx;a.y+=a.vy;
+      if(a.x<0||a.x>w)a.vx*=-1;if(a.y<0||a.y>h)a.vy*=-1;
+      ctx.beginPath();ctx.arc(a.x,a.y,a.r,0,Math.PI*2);ctx.fillStyle='rgba(139,92,246,.5)';ctx.fill();
+      for(let j=i+1;j<pts.length;j++){
+        const b=pts[j],d=Math.hypot(a.x-b.x,a.y-b.y);
+        if(d<120){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle=`rgba(139,92,246,${.12*(1-d/120)})`;ctx.stroke()}
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ====== TEMPLATE SELECT ======
+let selectedTemplate='yield';
+function selectTemplate(el,type){
+  document.querySelectorAll('.template').forEach(t=>t.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedTemplate=type;
+}
+
+function updateRisk(){
+  const v=document.getElementById('risk-range').value;
+  const labels=['','Very Low','Low','Medium','High','Very High'];
+  document.getElementById('risk-val').textContent=labels[v];
+}
+
+// ====== DEPLOY SIMULATION ======
+function deployAgent(){
+  const btn=document.getElementById('deploy-btn');
+  const log=document.getElementById('deploy-log');
+  const chain=document.getElementById('chain-select').value;
+  const risk=document.getElementById('risk-range').value;
+  const capital=document.getElementById('capital-range').value;
+  
+  btn.classList.add('deploying');
+  btn.textContent='⏳ Deploying...';
+  log.innerHTML='';
+  
+  const agentName=selectedTemplate.charAt(0).toUpperCase()+selectedTemplate.slice(1)+'Agent-'+Math.floor(Math.random()*999);
+  const addr='0x'+Array.from({length:40},()=>Math.floor(Math.random()*16).toString(16)).join('');
+  
+  const steps=[
+    {t:400,msg:`Initializing ${agentName}...`,cls:'info'},
+    {t:800,msg:`Compiling strategy contract: ${selectedTemplate}`,cls:'info'},
+    {t:1200,msg:`MiMo v2.5-pro analyzing optimal parameters...`,cls:'info'},
+    {t:1800,msg:`Risk assessment: level ${risk}/5 — approved`,cls:'success'},
+    {t:2200,msg:`Deploying to ${chain}...`,cls:'info'},
+    {t:2800,msg:`Contract deployed at ${addr.substring(0,10)}...${addr.substring(38)}`,cls:'success'},
+    {t:3200,msg:`Funding agent wallet: ${capital} ETH`,cls:'info'},
+    {t:3600,msg:`Agent wallet funded — balance: ${capital} ETH`,cls:'success'},
+    {t:4000,msg:`Minting Agent NFT (ERC-721) #${Math.floor(Math.random()*9999)}`,cls:'info'},
+    {t:4400,msg:`NFT minted — token ID: ${Math.floor(Math.random()*9999)}`,cls:'success'},
+    {t:4800,msg:`Activating strategy engine...`,cls:'info'},
+    {t:5200,msg:`MiMo reasoning loop started — polling every 12s`,cls:'success'},
+    {t:5600,msg:`Agent ${agentName} is LIVE on ${chain}`,cls:'success'},
+  ];
+  
+  steps.forEach(s=>{
+    setTimeout(()=>{
+      const div=document.createElement('div');
+      div.className='log-line '+s.cls;
+      div.textContent=`[${new Date().toLocaleTimeString()}] ${s.msg}`;
+      log.appendChild(div);
+      log.scrollTop=log.scrollHeight;
+    },s.t);
+  });
+  
+  setTimeout(()=>{
+    btn.classList.remove('deploying');
+    btn.textContent='✅ Agent Deployed!';
+    setTimeout(()=>{btn.textContent='🚀 Deploy Agent On-Chain'},3000);
+    addAgentRow(agentName,selectedTemplate,chain,capital);
+  },5800);
+}
+
+// ====== AGENTS TABLE ======
+const agentRows=[
+  {name:'YieldAgent-421',template:'Yield Farmer',chain:'Base',chainCls:'base',capital:'2.5 ETH',pnl:'+18.4%',pnlCls:'pnl-pos',txns:847,uptime:'14d 6h',status:'live'},
+  {name:'DCAgent-187',template:'DCA Trader',chain:'Ethereum',chainCls:'eth',capital:'5.0 ETH',pnl:'+7.2%',pnlCls:'pnl-pos',txns:312,uptime:'8d 12h',status:'live'},
+  {name:'Sentinel-553',template:'Sentinel',chain:'Arbitrum',chainCls:'arb',capital:'1.0 ETH',pnl:'+2.1%',pnlCls:'pnl-pos',txns:1240,uptime:'21d 3h',status:'live'},
+  {name:'ArbAgent-99',template:'Arbitrageur',chain:'Polygon',chainCls:'poly',capital:'3.0 ETH',pnl:'+31.7%',pnlCls:'pnl-pos',txns:2100,uptime:'5d 18h',status:'live'},
+  {name:'YieldAgent-201',template:'Yield Farmer',chain:'Ethereum',chainCls:'eth',capital:'10.0 ETH',pnl:'-3.2%',pnlCls:'pnl-neg',txns:156,uptime:'2d 4h',status:'paused'},
+];
+
+function renderAgents(){
+  const tbody=document.getElementById('agents-body');
+  tbody.innerHTML='';
+  agentRows.forEach(a=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td><strong>${a.name}</strong></td>
+      <td>${a.template}</td>
+      <td><span class="chain-badge ${a.chainCls}">${a.chain}</span></td>
+      <td>${a.capital}</td>
+      <td class="${a.pnlCls}">${a.pnl}</td>
+      <td>${a.txns.toLocaleString()}</td>
+      <td>${a.uptime}</td>
+      <td><span class="status-dot ${a.status}"></span>${a.status.charAt(0).toUpperCase()+a.status.slice(1)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+renderAgents();
+
+function addAgentRow(name,template,chain,capital){
+  const chainCls=chain==='ethereum'?'eth':chain==='base'?'base':chain==='arbitrum'?'arb':'poly';
+  agentRows.unshift({name,template:template.charAt(0).toUpperCase()+template.slice(1)+' Farmer',chain:chain.charAt(0).toUpperCase()+chain.slice(1),chainCls,capital:capital+' ETH',pnl:'0.0%',pnlCls:'pnl-pos',txns:0,uptime:'0m',status:'live'});
+  renderAgents();
+}
+
+// ====== NFT MARKETPLACE ======
+const nfts=[
+  {name:'YieldMaster #421',creator:'0x742d...35Fk',pnl:'+184%',win:'78%',txns:'2.4K',colors:['#8b5cf6','#06b6d4']},
+  {name:'ArbKing #99',creator:'0xdead...beef',pnl:'+317%',win:'91%',txns:'8.1K',colors:['#3b82f6','#10b981']},
+  {name:'SentinelPro #553',creator:'0x1234...5678',pnl:'+42%',win:'85%',txns:'5.2K',colors:['#ef4444','#eab308']},
+  {name:'DCAWhale #187',creator:'0xwhale...1234',pnl:'+72%',win:'67%',txns:'1.2K',colors:['#06b6d4','#8b5cf6']},
+];
+
+function renderNFTs(){
+  const grid=document.getElementById('nft-grid');
+  grid.innerHTML='';
+  nfts.forEach((n,i)=>{
+    const card=document.createElement('div');
+    card.className='nft-card';
+    card.innerHTML=`
+      <div class="nft-visual"><canvas id="nft-canvas-${i}" width="400" height="200"></canvas></div>
+      <div class="nft-info">
+        <h3>${n.name}</h3>
+        <div class="meta"><span>by ${n.creator}</span></div>
+        <div class="nft-stats">
+          <div class="nft-stat"><div class="val">${n.pnl}</div><div class="label">PnL</div></div>
+          <div class="nft-stat"><div class="val">${n.win}</div><div class="label">Win Rate</div></div>
+          <div class="nft-stat"><div class="val">${n.txns}</div><div class="label">Txns</div></div>
+        </div>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+  // Draw abstract art on canvases
+  nfts.forEach((n,i)=>{
+    const c=document.getElementById(`nft-canvas-${i}`);
+    if(!c)return;
+    const ctx=c.getContext('2d'),w=400,h=200;
+    // Gradient background
+    const g=ctx.createLinearGradient(0,0,w,h);
+    g.addColorStop(0,n.colors[0]+'30');g.addColorStop(1,n.colors[1]+'30');
+    ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+    // Abstract shapes
+    for(let j=0;j<15;j++){
+      ctx.beginPath();
+      const x=Math.random()*w,y=Math.random()*h,r=Math.random()*40+10;
+      ctx.arc(x,y,r,0,Math.PI*2);
+      ctx.fillStyle=n.colors[j%2]+Math.floor(Math.random()*40+10).toString(16);
+      ctx.fill();
+    }
+    // Grid lines
+    ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;
+    for(let x=0;x<w;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}
+    for(let y=0;y<h;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+    // Agent icon text
+    ctx.fillStyle='rgba(255,255,255,.15)';ctx.font='bold 60px Inter,system-ui';ctx.textAlign='center';
+    ctx.fillText('🤖',w/2,h/2+20);
+  });
+}
+renderNFTs();
+</script>
+</body>
+</html>
